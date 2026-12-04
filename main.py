@@ -25,7 +25,8 @@ NAME = "The Last Verdict"
 
 
 def validate_name(name: str) -> None:
-    """Check ``name`` against the bounty gate: 1-60 chars, 1-3 words.
+    """Check ``name`` against the bounty gate: 1-60 chars, 1-3 words,
+    single line, no control characters.
 
     Raises AssertionError with a specific reason if the name is out of
     gate, so a bad edit fails loudly here instead of silently shipping.
@@ -33,8 +34,9 @@ def validate_name(name: str) -> None:
     assert 1 <= len(name) <= 60, (
         f"gate (1-60 chars): name is {len(name)} characters, must be 1-60"
     )
-    assert 1 <= len(name.split()) <= 3, (
-        f"gate (1-3 words): name has {len(name.split())} words, must be 1-3"
+    words = name.split()
+    assert 1 <= len(words) <= 3, (
+        f"gate (1-3 words): name has {len(words)} words, must be 1-3"
     )
     assert "\n" not in name, "gate: name must be a single line"
     assert name.strip(), "gate: name must not be only whitespace"
@@ -50,15 +52,25 @@ def write_entry(path: str) -> None:
         f.write(NAME)
 
 
+def write_entry_with_fallback(primary_path: str) -> str:
+    """Write the entry, falling back to a local path if ``primary_path``
+    is not writable; returns the path actually written.
+
+    The sandbox judge always provides /output; the local fallback only
+    keeps a plain `python3 main.py` run usable on a developer machine.
+    """
+    try:
+        write_entry(primary_path)
+        return primary_path
+    except OSError:
+        fallback_path = "out/entry.txt"
+        write_entry(fallback_path)
+        return fallback_path
+
+
 def main() -> None:
     validate_name(NAME)
-    output_path = "/output/entry.txt"
-    try:
-        write_entry(output_path)
-    except OSError:
-        # Local run fallback: the sandbox always provides /output.
-        output_path = "out/entry.txt"
-        write_entry(output_path)
+    output_path = write_entry_with_fallback("/output/entry.txt")
     # Round-trip check: the file the judge reads must be exactly the name.
     with open(output_path, encoding="utf-8") as f:
         assert f.read() == NAME, "written entry differs from NAME"
